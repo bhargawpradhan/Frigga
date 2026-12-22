@@ -8,6 +8,7 @@ import { requestLogger } from './middleware/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/authRoutes.js';
 import environmentRoutes from './routes/environmentRoutes.js';
+import bookingRoutes from './routes/bookingRoutes.js';
 
 const allowedOrigins = env.CORS_ORIGIN.split(',')
   .map((origin) => origin.trim())
@@ -52,6 +53,7 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/environments', environmentRoutes);
+  app.use('/api/bookings', bookingRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

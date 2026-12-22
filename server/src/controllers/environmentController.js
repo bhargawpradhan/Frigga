@@ -11,7 +11,10 @@ export async function list(req, res, next) {
 
 export async function getById(req, res, next) {
   try {
-    const environment = await environmentService.getEnvironmentById(req.params.id);
+    const environment = await environmentService.getEnvironmentById(req.params.id, {
+      from: req.query.from,
+      to: req.query.to
+    });
     res.status(200).json({ environment });
   } catch (err) {
     next(err);

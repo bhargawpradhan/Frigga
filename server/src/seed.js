@@ -3,6 +3,8 @@ import { connectDB, disconnectDB } from './config/db.js';
 import { env } from './config/env.js';
 import { User } from './models/User.js';
 import { Environment } from './models/Environment.js';
+import { Booking } from './models/Booking.js';
+import { floorToSlot, SLOT_MS } from './utils/slots.js';
 
 const SEED_PASSWORD = 'EnvBookPass123!';
 
@@ -80,12 +82,65 @@ async function seed() {
 
   const adminId = userMap['admin@envbook.dev']._id;
 
+  const envMap = {};
   for (const item of ENVIRONMENTS) {
-    await Environment.findOneAndUpdate(
+    const doc = await Environment.findOneAndUpdate(
       { slug: item.slug },
       { $set: { ...item, createdBy: adminId } },
       { upsert: true, new: true }
     );
+    envMap[item.slug] = doc;
+  }
+
+  // Seed realistic sample bookings if none exist
+  const existingBookings = await Booking.countDocuments();
+  if (existingBookings === 0) {
+    const slot0 = floorToSlot(new Date());
+    const slotAt = (offset) => new Date(slot0.getTime() + offset * SLOT_MS);
+
+    await Booking.create([
+      {
+        environmentId: envMap['staging-api-01']._id,
+        userId: userMap['marcus@envbook.dev']._id,
+        startTime: slotAt(0),
+        endTime: slotAt(2),
+        slots: [slotAt(0), slotAt(1)],
+        purpose: 'Verify OAuth token rotation and rate-limit headers',
+        branch: 'feat/oauth-rotation',
+        status: 'active'
+      },
+      {
+        environmentId: envMap['qa-payments-01']._id,
+        userId: userMap['priya@envbook.dev']._id,
+        startTime: slotAt(0),
+        endTime: slotAt(3),
+        slots: [slotAt(0), slotAt(1), slotAt(2)],
+        purpose: 'Stripe webhook retry regression suite',
+        branch: 'fix/webhook-idempotency',
+        status: 'active'
+      },
+      {
+        environmentId: envMap['demo-enterprise-01']._id,
+        userId: userMap['devon@envbook.dev']._id,
+        startTime: slotAt(4),
+        endTime: slotAt(6),
+        slots: [slotAt(4), slotAt(5)],
+        purpose: 'Acme Corp solutions engineering live walkthrough',
+        branch: 'release/v2.14.0',
+        status: 'active'
+      },
+      {
+        environmentId: envMap['staging-web-01']._id,
+        userId: userMap['priya@envbook.dev']._id,
+        startTime: slotAt(-6),
+        endTime: slotAt(-2),
+        slots: [slotAt(-6), slotAt(-5)],
+        purpose: 'Checkout accessibility audit',
+        branch: 'chore/a11y-audit',
+        status: 'released',
+        releasedAt: slotAt(-4)
+      }
+    ]);
   }
 
   console.log(

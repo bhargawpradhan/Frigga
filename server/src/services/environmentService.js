@@ -1,5 +1,7 @@
 import { Environment } from '../models/Environment.js';
+import { Booking } from '../models/Booking.js';
 import { AppError } from '../utils/AppError.js';
+import { floorToSlot, SLOT_MS } from '../utils/slots.js';
 
 function toSlug(name) {
   return name
@@ -32,10 +34,48 @@ export async function listEnvironments({ page, limit, active, type, q }) {
     Environment.countDocuments(filter)
   ]);
 
-  const items = rows.map(({ _id, __v, ...rest }) => ({
-    id: _id.toString(),
-    ...rest
-  }));
+  const envIds = rows.map((r) => r._id);
+  const now = new Date();
+  const activeBookings =
+    envIds.length > 0
+      ? await Booking.find({
+          environmentId: { $in: envIds },
+          status: 'active',
+          startTime: { $lte: now },
+          endTime: { $gt: now }
+        })
+          .populate('userId', 'name email')
+          .lean()
+      : [];
+
+  const activeByEnv = new Map();
+  for (const b of activeBookings) {
+    activeByEnv.set(b.environmentId.toString(), {
+      id: b._id.toString(),
+      startTime: b.startTime,
+      endTime: b.endTime,
+      purpose: b.purpose,
+      branch: b.branch,
+      user: b.userId
+        ? {
+            id: b.userId._id.toString(),
+            name: b.userId.name,
+            email: b.userId.email
+          }
+        : null
+    });
+  }
+
+  const items = rows.map(({ _id, __v, ...rest }) => {
+    const id = _id.toString();
+    const currentBooking = activeByEnv.get(id) ?? null;
+    return {
+      id,
+      ...rest,
+      status: currentBooking ? 'busy' : 'free',
+      currentBooking
+    };
+  });
 
   return {
     items,
@@ -48,12 +88,63 @@ export async function listEnvironments({ page, limit, active, type, q }) {
   };
 }
 
-export async function getEnvironmentById(id) {
+export async function getEnvironmentById(id, { from, to } = {}) {
   const envDoc = await Environment.findById(id);
   if (!envDoc) {
     throw new AppError('Environment not found.', 404, 'ENVIRONMENT_NOT_FOUND');
   }
-  return envDoc.toJSON();
+
+  const now = new Date();
+  const defaultFrom = new Date(floorToSlot(now).getTime() - 2 * SLOT_MS);
+  const defaultTo = new Date(floorToSlot(now).getTime() + 48 * SLOT_MS);
+  const fromDate = from ? new Date(from) : defaultFrom;
+  const toDate = to ? new Date(to) : defaultTo;
+
+  const [currentBookingDoc, timelineDocs] = await Promise.all([
+    Booking.findOne({
+      environmentId: id,
+      status: 'active',
+      startTime: { $lte: now },
+      endTime: { $gt: now }
+    })
+      .populate('userId', 'name email')
+      .lean(),
+    Booking.find({
+      environmentId: id,
+      status: 'active',
+      startTime: { $lt: toDate },
+      endTime: { $gt: fromDate }
+    })
+      .sort({ startTime: 1 })
+      .populate('userId', 'name email')
+      .lean()
+  ]);
+
+  const formatShortBooking = (b) => ({
+    id: b._id.toString(),
+    startTime: b.startTime,
+    endTime: b.endTime,
+    slots: b.slots,
+    purpose: b.purpose,
+    branch: b.branch,
+    status: b.status,
+    user: b.userId
+      ? {
+          id: b.userId._id.toString(),
+          name: b.userId.name,
+          email: b.userId.email
+        }
+      : null
+  });
+
+  const currentBooking = currentBookingDoc ? formatShortBooking(currentBookingDoc) : null;
+
+  return {
+    ...envDoc.toJSON(),
+    status: currentBooking ? 'busy' : 'free',
+    currentBooking,
+    bookings: timelineDocs.map(formatShortBooking)
+  };
 }
 
 export async function createEnvironment(data, adminUserId) {
