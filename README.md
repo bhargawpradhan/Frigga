@@ -27,21 +27,155 @@ EnvBook is a MERN application for engineering teams to coordinate and book share
 
 ## Architecture
 
-```text
-React + Vite Client (Lazy Routes, 30s Visibility-Aware Polling)
-        │  HTTPS / JSON + Bearer JWT
-        ▼
-Stateless Express API (Single Process or Node Cluster Workers)
-  ├── Helmet, CORS allowlist, Rate Limiting, Request Timeout
-  ├── Zod Input Validation & Central Error Handler (11000 -> 409)
-  ├── Routes -> Controllers -> Services -> Mongoose Models
-        │  Connection Pool (maxPoolSize=50)
-        ▼
-MongoDB
-  ├── users        (unique: email)
-  ├── environments (unique: slug, name; indexed: isActive, type)
-  └── bookings     (unique multikey: { environmentId, slots }
-                    where partialFilterExpression: { status: "active" })
+### System Architecture
+
+```mermaid
+flowchart LR
+  subgraph Client["React + Vite SPA (Lazy Routes)"]
+    UI["Dashboard / Timeline / History / Admin"]
+    Poll["30s Visibility-Aware Poller"]
+  end
+
+  subgraph API["Stateless Express API (Single or 4-Worker Cluster)"]
+    Sec["Helmet + CORS + Rate Limiter + Timeout"]
+    Val["Zod Validation + JWT Auth + RBAC"]
+    Svc["Controllers -> Services -> Mongoose Models"]
+    Err["Central Error Handler (11000 -> 409)"]
+  end
+
+  subgraph DB["MongoDB (maxPoolSize = 50)"]
+    U[("users")]
+    E[("environments")]
+    B[("bookings (unique partial index: environmentId + slots)")]
+  end
+
+  UI -->|"HTTPS JSON + Bearer JWT"| Sec
+  Poll -->|"GET /api/environments (every 30s if visible)"| Sec
+  Sec --> Val --> Svc --> DB
+  Svc --> Err
+```
+
+### Data Flow Diagram — Level 0 (Context)
+
+```mermaid
+flowchart LR
+  Dev["Developer"] -->|"Register/Login, Book Slots, Release/Cancel"| Sys(["0.0 EnvBook Platform"])
+  Admin["Admin"] -->|"Create, Edit, Deactivate Environments"| Sys
+  Sys -->|"JWT, Live Status, Local-TZ Schedules, 409 Conflicts"| Dev
+  Sys -->|"Environment Catalog & Audit History"| Admin
+  Sys <-->|"Read/Write Users, Environments, Bookings"| Store[("MongoDB")]
+```
+
+### Data Flow Diagram — Level 1 (Core Processes)
+
+```mermaid
+flowchart TD
+  Dev["Developer"]
+  Admin["Admin"]
+
+  P1(["1.0 Auth & RBAC"])
+  P2(["2.0 Environment Management"])
+  P3(["3.0 Slot Booking & Conflict Check"])
+  P4(["4.0 Early Release & Cancel"])
+  P5(["5.0 Dashboard & Paginated History"])
+
+  D1[("D1: users")]
+  D2[("D2: environments")]
+  D3[("D3: bookings")]
+
+  Dev -->|"Credentials / Signup"| P1
+  P1 <-->|"Hash Check / Create Developer"| D1
+  P1 -->|"Signed JWT"| Dev
+
+  Admin -->|"Env Payload + JWT (admin)"| P2
+  P2 <-->|"Upsert / Deactivate"| D2
+
+  Dev -->|"Window + Branch + Purpose"| P3
+  D2 -->|"Verify isActive"| P3
+  P3 -->|"Insert 30-min UTC Slots"| D3
+  D3 -->|"201 Created or 11000 -> 409 Conflict"| Dev
+
+  Dev -->|"Release / Cancel Request"| P4
+  P4 <-->|"Trim Future Slots / Set Status"| D3
+
+  Dev -->|"Poll / Filter Query"| P5
+  D2 -->|"Environment Metadata"| P5
+  D3 -->|"Active Holders & History"| P5
+  P5 -->|"Free/Busy Status & Local Times"| Dev
+```
+
+### Entity-Relationship Diagram (ERD)
+
+```mermaid
+erDiagram
+  USER ||--o{ ENVIRONMENT : creates
+  USER ||--o{ BOOKING : reserves
+  ENVIRONMENT ||--o{ BOOKING : hosts
+
+  USER {
+    ObjectId _id PK
+    string name
+    string email UK
+    string passwordHash
+    string role
+  }
+
+  ENVIRONMENT {
+    ObjectId _id PK
+    string name UK
+    string slug UK
+    string type
+    string url
+    boolean isActive
+    ObjectId createdBy FK
+  }
+
+  BOOKING {
+    ObjectId _id PK
+    ObjectId environmentId FK
+    ObjectId userId FK
+    date startTime
+    date endTime
+    date[] slots
+    string purpose
+    string branch
+    string status
+    date releasedAt
+  }
+```
+
+### Concurrent Booking Conflict Prevention (Sequence)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant DevA as "Developer A"
+  participant DevB as "Developer B"
+  participant API as "Express API (Stateless)"
+  participant DB as "MongoDB (Unique Partial Index)"
+
+  par Simultaneous Requests for Overlapping Slots
+    DevA->>API: POST /api/bookings (10:00Z - 11:00Z)
+    DevB->>API: POST /api/bookings (10:30Z - 11:30Z)
+  end
+
+  API->>DB: Insert slots [10:00Z, 10:30Z] (status: active)
+  API->>DB: Insert slots [10:30Z, 11:00Z] (status: active)
+  DB-->>API: Dev A insert succeeds
+  DB-->>API: Dev B fails with E11000 duplicate key on 10:30Z
+  API-->>DevA: 201 Created
+  API-->>DevB: 409 Conflict
+```
+
+### Booking Lifecycle State Diagram
+
+```mermaid
+stateDiagram-v2
+  [*] --> active: "POST /api/bookings (slots locked)"
+  active --> cancelled: "POST /cancel before startTime (slots cleared)"
+  active --> released: "POST /release during window (future slots freed)"
+  cancelled --> [*]
+  released --> [*]
 ```
 
 ### How Double Booking Is Prevented
