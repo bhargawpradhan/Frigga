@@ -17,15 +17,21 @@ export default function DashboardPage() {
   const [feedback, setFeedback] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [releasingId, setReleasingId] = useState(null);
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search), 200);
+    return () => clearTimeout(id);
+  }, [search]);
 
   const fetchEnvironments = useCallback(async (showLoader = false) => {
     if (showLoader) setLoading(true);
     try {
       const params = new URLSearchParams({ limit: '50', active: 'true' });
       if (typeFilter) params.set('type', typeFilter);
-      if (search.trim()) params.set('q', search.trim());
+      if (debouncedSearch.trim()) params.set('q', debouncedSearch.trim());
       const data = await api.get(`/environments?${params.toString()}`);
       setEnvironments(data.items || []);
       setError('');
@@ -34,7 +40,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [typeFilter, search]);
+  }, [typeFilter, debouncedSearch]);
 
   useEffect(() => {
     fetchEnvironments(true);

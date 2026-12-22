@@ -152,7 +152,7 @@ export default function AdminEnvironmentsPage() {
               id="env-type"
               value={form.type}
               onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
-              className="mt-1 block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+              className="mt-1 block h-[38px] w-full rounded-md border border-neutral-300 bg-white px-3 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
             >
               <option value="staging">staging</option>
               <option value="qa">qa</option>
@@ -233,26 +233,26 @@ export default function AdminEnvironmentsPage() {
         />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-          <table className="w-full min-w-[600px] text-left text-sm">
+          <table className="w-full min-w-[540px] text-left text-sm">
             <thead className="border-b border-neutral-200 bg-neutral-50 text-xs font-medium uppercase tracking-wide text-neutral-500 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-400">
               <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">State</th>
-                <th className="px-4 py-3">Description</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-3 py-3 sm:px-4">Name</th>
+                <th className="px-3 py-3 sm:px-4">Type</th>
+                <th className="px-3 py-3 sm:px-4">State</th>
+                <th className="px-3 py-3 sm:px-4">Description</th>
+                <th className="px-3 py-3 text-right sm:px-4">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td className="px-4 py-3 font-medium text-neutral-900 dark:text-neutral-100">
+                  <td className="px-3 py-3 font-medium text-neutral-900 sm:px-4 dark:text-neutral-100">
                     {item.name}
                   </td>
-                  <td className="px-4 py-3 uppercase text-xs text-neutral-600 dark:text-neutral-400">
+                  <td className="px-3 py-3 uppercase text-xs text-neutral-600 sm:px-4 dark:text-neutral-400">
                     {item.type}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3 sm:px-4">
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                         item.isActive
@@ -263,10 +263,10 @@ export default function AdminEnvironmentsPage() {
                       {item.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="max-w-xs truncate px-4 py-3 text-xs text-neutral-600 dark:text-neutral-400">
+                  <td className="max-w-[160px] truncate px-3 py-3 text-xs text-neutral-600 sm:px-4 lg:max-w-xs dark:text-neutral-400">
                     {item.description || '—'}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-3 py-3 text-right sm:px-4">
                     <div className="inline-flex items-center gap-2">
                       <button
                         type="button"
