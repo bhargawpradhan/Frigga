@@ -12,6 +12,9 @@ export function logEvent(level, message, meta = {}) {
 }
 
 export function requestLogger(req, res, next) {
+  if (!env.LOG_REQUESTS || env.NODE_ENV === 'test') {
+    return next();
+  }
   const start = process.hrtime.bigint();
   res.on('finish', () => {
     const durationMs = Number(process.hrtime.bigint() - start) / 1e6;

@@ -83,6 +83,7 @@ export async function listBookings({ page, limit, environmentId, userId, status 
   const skip = (page - 1) * limit;
   const [rows, total] = await Promise.all([
     Booking.find(filter)
+      .select('-slots -__v')
       .sort({ startTime: -1, createdAt: -1 })
       .skip(skip)
       .limit(limit)

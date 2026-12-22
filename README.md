@@ -1,0 +1,174 @@
+# EnvBook
+
+EnvBook is a MERN application for engineering teams to coordinate and book shared staging, QA, and demo environments without overwriting each other's work.
+
+---
+
+## Features
+
+- **Role-Based Authentication**: Public signup creates `developer` accounts only; `admin` accounts are seeded or provisioned directly. Stateless JWT authentication with `bcrypt` password hashing.
+- **Admin Environment Management**: Admins can create, edit, and soft-deactivate/reactivate staging, QA, and demo environments.
+- **Atomic Conflict-Free Booking**: Developers reserve 30-minute UTC-aligned time windows with Git branch and purpose metadata. Simultaneous overlapping requests are rejected atomically with `409 Conflict`.
+- **Early Release & Cancellation**: Releasing an active booking early frees remaining future slots immediately while preserving audit history; upcoming bookings can be cancelled before they start.
+- **Live Dashboard & Local Timezones**: Displays free/busy status, current holder, branch, purpose, and live countdown rings. All dates/times render in the user's local timezone. Dashboard polls every 30 seconds and pauses automatically in hidden browser tabs.
+- **Interactive Booking Timeline**: 24-hour 30-minute slot grid supporting mouse drag, touch drag, click, and keyboard navigation (`Arrow` keys + `Enter`/`Space` + `Escape`).
+- **Paginated Booking History**: Filterable audit log of active, released, and cancelled reservations.
+- **Light & Dark Themes + Accessibility**: Single-accent neutral UI, `prefers-reduced-motion` support, WCAG 2.1 AA contrast, and responsive layouts from `360px` upward.
+
+---
+
+## Technologies
+
+- **Frontend**: React 19, Vite, React Router 7, Tailwind CSS v4, Motion (`motion/react`), Lucide React
+- **Backend**: Node.js 22, Express 4, MongoDB + Mongoose 8, Zod, JSON Web Tokens (`jsonwebtoken`), `bcrypt`, Helmet, CORS, `express-rate-limit`
+- **Testing & Load Testing**: Vitest, Supertest, Grafana `k6`
+
+---
+
+## Architecture
+
+```text
+React + Vite Client (Lazy Routes, 30s Visibility-Aware Polling)
+        │  HTTPS / JSON + Bearer JWT
+        ▼
+Stateless Express API (Single Process or Node Cluster Workers)
+  ├── Helmet, CORS allowlist, Rate Limiting, Request Timeout
+  ├── Zod Input Validation & Central Error Handler (11000 -> 409)
+  ├── Routes -> Controllers -> Services -> Mongoose Models
+        │  Connection Pool (maxPoolSize=50)
+        ▼
+MongoDB
+  ├── users        (unique: email)
+  ├── environments (unique: slug, name; indexed: isActive, type)
+  └── bookings     (unique multikey: { environmentId, slots }
+                    where partialFilterExpression: { status: "active" })
+```
+
+### How Double Booking Is Prevented
+
+1. Every booking window `[startTime, endTime)` is validated to align on 30-minute UTC boundaries (`:00` or `:30`) and expanded into an array of discrete 30-minute UTC `Date` timestamps (`slots`).
+2. `Booking` defines a unique multikey index on `{ environmentId: 1, slots: 1 }` with `partialFilterExpression: { status: "active" }`.
+3. Under concurrent requests, MongoDB enforces uniqueness atomically at write time and throws duplicate key error `11000`, which the API maps to `409 Conflict`.
+4. When a booking is released early, `status` transitions to `"released"`, `releasedAt` is recorded, and remaining future slots are trimmed from `slots`—freeing the window immediately while keeping the full history record.
+
+---
+
+## Setup
+
+### Prerequisites
+
+- Node.js `>= 20` (tested on `v22.20.0`)
+- MongoDB running locally on `127.0.0.1:27017` (or a MongoDB Atlas URI)
+- Optional: Grafana `k6` for running load tests
+
+### Installation
+
+```bash
+# 1. Install server and client dependencies
+npm --prefix server install
+npm --prefix client install
+
+# 2. Configure environment variables
+cp .env.example .env
+# Edit .env and set a strong JWT_SECRET
+```
+
+### Seed Sample Data
+
+```bash
+npm run seed
+```
+
+Seeded accounts (password: `EnvBookPass123!`):
+- **Admin**: `admin@envbook.dev`
+- **Developers**: `marcus@envbook.dev`, `priya@envbook.dev`, `devon@envbook.dev`
+
+---
+
+## Run Instructions
+
+### Development
+
+Run the API server and Vite dev server in separate terminals:
+
+```bash
+npm run dev:server   # http://localhost:5000
+npm run dev:client   # http://localhost:5173 (proxies /api -> :5000)
+```
+
+### Production / Clustered API
+
+```bash
+npm --prefix client run build
+npm --prefix server run start:cluster
+```
+
+### Automated Tests
+
+```bash
+npm test --prefix server
+```
+
+### Load Test (500 Concurrent Users)
+
+Start the API server in clustered production mode with a local load-test rate limit ceiling, then run `k6`:
+
+```bash
+# Terminal 1 (PowerShell)
+$env:NODE_ENV="production"; $env:LOG_REQUESTS="false"; $env:RATE_LIMIT_MAX="100000"; $env:CLUSTER_WORKERS="4"; node server/src/cluster.js
+
+# Terminal 2
+k6 run k6/load-test.js
+```
+
+---
+
+## Screenshots
+
+- `[Placeholder: Dashboard — Light & Dark Theme]`
+- `[Placeholder: Environment Detail & Interactive 30-Minute Booking Timeline]`
+- `[Placeholder: Paginated Booking History]`
+- `[Placeholder: Admin Environments Management]`
+
+---
+
+## Real Test & Load Results
+
+### Test Machine
+
+- **OS**: Windows 11 (x64)
+- **CPU**: AMD Ryzen 5 5600H with Radeon Graphics
+- **RAM**: 15.4 GB (16 GB)
+- **Runtime**: Node.js `v22.20.0`, local MongoDB on `127.0.0.1:27017`
+
+### API Integration Tests (`vitest run`)
+
+- **Test Files**: 3 passed (`auth.test.js`, `environments.test.js`, `bookings.test.js`)
+- **Tests**: **16 passed (16)**, 0 failed
+- Covers public developer signup & role enforcement, JWT auth, admin RBAC, environment CRUD & pagination, 30-minute slot validation, early release & cancellation, and simultaneous conflicting `POST /api/bookings` requests (`201` vs `409`).
+
+### Load Test (`k6 run k6/load-test.js` — 500 Concurrent VUs)
+
+- **Profile**: Ramp to 500 VUs, hold 500 VUs, ramp down over 60 seconds against 4 stateless API workers (`server/src/cluster.js`) and seeded MongoDB.
+- **Total Requests**: `37,962` (`621.55 req/s`)
+- **Error Rate (`http_req_failed`)**: `0.00%` (0 failed out of 37,962; target `< 1%`)
+- **Checks Succeeded**: `100.00%` (`37,961 / 37,961`)
+- **Latency (`http_req_duration`)**:
+  - `avg`: `243.32 ms`
+  - `med`: `249.67 ms`
+  - `p(90)`: `406.77 ms`
+  - **`p(95)`**: **`439.32 ms`** (target `< 500 ms`)
+
+---
+
+## Known Limitations
+
+- **Single-host rate limiting**: `express-rate-limit` uses an in-memory store per process. In a multi-instance deployment behind a load balancer, a shared store (such as Redis) would be needed for global rate-limit counters.
+- **No real-time WebSocket push**: Dashboard updates use 30-second visibility-aware polling rather than WebSockets to keep the API stateless and simple.
+- **No email notifications or SSO**: Authentication uses local email/password credentials; Slack/email reminders before booking expiry are not included.
+
+---
+
+## AI Tools
+
+*(To be filled in from personal AI usage log.)*

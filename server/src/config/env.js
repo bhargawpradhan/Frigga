@@ -18,7 +18,11 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
-  DB_MAX_POOL_SIZE: z.coerce.number().int().positive().default(50)
+  DB_MAX_POOL_SIZE: z.coerce.number().int().positive().default(50),
+  LOG_REQUESTS: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true')
 });
 
 const parsed = envSchema.safeParse(process.env);
