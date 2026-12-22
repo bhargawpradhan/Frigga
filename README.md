@@ -125,10 +125,23 @@ k6 run k6/load-test.js
 
 ## Screenshots
 
-- `[Placeholder: Dashboard — Light & Dark Theme]`
-- `[Placeholder: Environment Detail & Interactive 30-Minute Booking Timeline]`
-- `[Placeholder: Paginated Booking History]`
-- `[Placeholder: Admin Environments Management]`
+### Landing Page
+![EnvBook Landing Page](docs/screenshots/landing.png)
+
+### Environment Dashboard
+![EnvBook Environment Dashboard](docs/screenshots/dashboard.jpg)
+
+### 24-Hour Booking Timeline
+![EnvBook 24-Hour Booking Timeline](docs/screenshots/timeline.jpg)
+
+### Paginated Booking History
+![EnvBook Paginated Booking History](docs/screenshots/history.jpg)
+
+### Admin Environments Management
+![EnvBook Admin Environments Management](docs/screenshots/admin-environments.png)
+
+### Target Preview Page
+![EnvBook Target Preview Page](docs/screenshots/target-preview.png)
 
 ---
 
