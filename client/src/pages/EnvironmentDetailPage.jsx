@@ -310,6 +310,11 @@ export default function EnvironmentDetailPage() {
             >
               {submitting ? 'Booking...' : 'Confirm booking'}
             </button>
+            {!envData.isActive && (
+              <span className="text-xs text-neutral-600 dark:text-neutral-400">
+                This environment is inactive and cannot be booked.
+              </span>
+            )}
             {selection && (
               <button
                 type="button"

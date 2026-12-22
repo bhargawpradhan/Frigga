@@ -20,7 +20,7 @@ const ENVIRONMENTS = [
     name: 'staging-api-01',
     slug: 'staging-api-01',
     type: 'staging',
-    url: 'https://staging-api-01.internal.envbook.dev',
+    url: 'http://localhost:5000/preview/staging-api-01',
     description: 'Primary Node/Express staging API cluster connected to staging-db-01.',
     isActive: true
   },
@@ -28,7 +28,7 @@ const ENVIRONMENTS = [
     name: 'staging-web-01',
     slug: 'staging-web-01',
     type: 'staging',
-    url: 'https://staging-web-01.internal.envbook.dev',
+    url: 'http://localhost:5000/preview/staging-web-01',
     description: 'Frontend staging build with feature flags enabled for pre-release checks.',
     isActive: true
   },
@@ -36,7 +36,7 @@ const ENVIRONMENTS = [
     name: 'qa-payments-01',
     slug: 'qa-payments-01',
     type: 'qa',
-    url: 'https://qa-payments-01.internal.envbook.dev',
+    url: 'http://localhost:5000/preview/qa-payments-01',
     description: 'Isolated Stripe sandbox environment for billing and webhook regression.',
     isActive: true
   },
@@ -44,7 +44,7 @@ const ENVIRONMENTS = [
     name: 'qa-checkout-02',
     slug: 'qa-checkout-02',
     type: 'qa',
-    url: 'https://qa-checkout-02.internal.envbook.dev',
+    url: 'http://localhost:5000/preview/qa-checkout-02',
     description: 'End-to-end Playwright and manual QA environment for cart and checkout.',
     isActive: true
   },
@@ -52,7 +52,7 @@ const ENVIRONMENTS = [
     name: 'demo-enterprise-01',
     slug: 'demo-enterprise-01',
     type: 'demo',
-    url: 'https://demo-enterprise-01.internal.envbook.dev',
+    url: 'http://localhost:5000/preview/demo-enterprise-01',
     description: 'Customer-facing solutions engineering demo tenant with seeded analytics.',
     isActive: true
   },
@@ -60,7 +60,7 @@ const ENVIRONMENTS = [
     name: 'demo-mobile-01',
     slug: 'demo-mobile-01',
     type: 'demo',
-    url: 'https://demo-mobile-01.internal.envbook.dev',
+    url: 'http://localhost:5000/preview/demo-mobile-01',
     description: 'Mobile API gateway for iOS/Android release stakeholder walkthroughs.',
     isActive: true
   }

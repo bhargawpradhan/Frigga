@@ -22,6 +22,7 @@ export default function AdminEnvironmentsPage() {
       setItems(data.items || []);
       setError('');
     } catch (err) {
+      setFeedback('');
       setError(err.message || 'Failed to load environments.');
     } finally {
       setLoading(false);
@@ -66,6 +67,7 @@ export default function AdminEnvironmentsPage() {
     });
     setFeedback('');
     setError('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleToggleActive = async (envItem) => {
