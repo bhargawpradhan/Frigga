@@ -182,22 +182,37 @@ k6 run k6/load-test.js
 
 ---
 
-## AI Tools (Code0 Development Experience)
+## AI-Assisted Engineering with Code0
 
-*(Fill in 3–5 specific development activities where you used the [Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) from your own log.)*
+Code0 proposals were treated as drafts and accepted only after verification.
 
-1. **Activity 1 — [Title, e.g., Atomic Slot Index & Conflict Handling]**
-   - **How Code0 helped**: *(Your notes)*
-   - **What I independently verified**: *(Your notes)*
-   - **Final outcome**: *(Your notes)*
+### 1. Architecture and data modelling
+- **Challenge:** Represent bookings so the database itself can reject overlaps.
+- **Prompt:** *"Compare range-based and slot-based booking models for concurrency, query cost and early release. Recommend one and state its weaknesses."*
+- **Verification:** Verified compound and partial unique indexes in `Booking.js`, `Environment.js`, and `User.js`, and tested early release edge cases.
+- **Outcome:** Chose 30-minute UTC `slots` arrays on `Booking` with a unique multikey index on `{ environmentId: 1, slots: 1 }` (`partialFilterExpression: { status: "active" }`). Trade-off: fixed 30-minute granularity and capped booking length (24 slots / 12 hours) in exchange for atomic database-level overlap prevention without distributed locks (`981dd37`).
 
-2. **Activity 2 — [Title]**
-   - **How Code0 helped**: *(Your notes)*
-   - **What I independently verified**: *(Your notes)*
-   - **Final outcome**: *(Your notes)*
+### 2. Concurrency-safe booking API
+- **Challenge:** Two users booking the same slot at the same moment.
+- **Prompt:** *"Implement booking creation with a partial unique multikey index and map duplicate key errors to 409."*
+- **Verification:** Fired 2 simultaneous conflicting `POST /api/bookings` requests via `Promise.all` in `server/tests/bookings.test.js`.
+- **Outcome:** Exactly 1 request succeeded (`201 Created`) and 1 was rejected (`409 Conflict` from MongoDB duplicate key `11000`), commit `981dd37`.
 
-3. **Activity 3 — [Title]**
-   - **How Code0 helped**: *(Your notes)*
-   - **What I independently verified**: *(Your notes)*
-   - **Final outcome**: *(Your notes)*
+### 3. Interactive booking timeline
+- **Challenge:** Fast slot selection by mouse, touch and keyboard.
+- **Prompt:** *"Build an accessible drag-to-select timeline with reduced-motion support."*
+- **Verification:** Verified responsive layout from `360px` upward, keyboard navigation (`Arrow` keys + `Enter`/`Space` + `Escape`), `prefers-reduced-motion` (`MotionConfig reducedMotion="user"` + CSS media query), and local timezone rendering (`Asia/Calcutta` in [timeline.jpg](docs/screenshots/timeline.jpg)).
+- **Outcome:** Added `44px` minimum touch targets, `aria-live="polite"` selection announcements, and WCAG 2.1 AA contrast fixes (`c904be0`), plus `200ms` search debounce and responsive table/select sizing (`41a8166`).
+
+### 4. Root-cause debugging
+- **Challenge:** Intermittent `Failed to fetch` errors on `/admin/environments` after `PATCH` updates and `DNS_PROBE_FINISHED_NXDOMAIN` when clicking `Open target` on seeded environments.
+- **Prompt:** *"Explain the root cause before proposing a fix for the Vite proxy connection reset and unreachable seeded environment URLs."*
+- **Verification:** Verified `http://localhost:5173/api/health` (`200 OK`) and `http://localhost:5000/preview/demo-enterprise-01` (`200 OK`), and re-ran `vitest run` (`16 / 16` passed).
+- **Outcome:** Root cause was Vite proxying `/api` to `http://localhost:5000` (IPv6 `::1` vs IPv4 `127.0.0.1` resets on Windows), stale green/red banner state in `AdminEnvironmentsPage`, and non-existent `.internal.envbook.dev` URLs in `seed.js`. Fixed proxy target to `127.0.0.1:5000`, made banners mutually exclusive, and added `GET /preview/:slug` live target status pages (`45d17d3`).
+
+### 5. Testing and performance
+- **Challenge:** Show the app holds up under load at 500 concurrent users.
+- **Prompt:** *"Write API tests and a k6 scenario for 500 concurrent users. Identify likely bottlenecks."*
+- **Verification:** Ran `npm --prefix server test` and `k6 run k6/load-test.js` before and after optimizations.
+- **Outcome:** Initial single-process run had `0.00%` errors and `p(95) = 802.95 ms`. After adding `LOG_REQUESTS=false` for load runs, projecting out `slots` in `GET /api/bookings`, and running 4 stateless cluster workers (`server/src/cluster.js`), **16 / 16 API tests passed** and the 500-VU k6 run achieved **`p(95) = 439.32 ms`** (`< 500 ms`), **`0.00%` error rate** across `37,962` requests (`621.55 req/s`) on Windows 11, AMD Ryzen 5 5600H, 15.4 GB RAM (`0e21be1`).
 
