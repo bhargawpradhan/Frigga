@@ -169,6 +169,22 @@ k6 run k6/load-test.js
 
 ---
 
-## AI Tools
+## AI Tools (Code0 Development Experience)
 
-*(To be filled in from personal AI usage log.)*
+*(Fill in 3–5 specific development activities where you used the [Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) from your own log.)*
+
+1. **Activity 1 — [Title, e.g., Atomic Slot Index & Conflict Handling]**
+   - **How Code0 helped**: *(Your notes)*
+   - **What I independently verified**: *(Your notes)*
+   - **Final outcome**: *(Your notes)*
+
+2. **Activity 2 — [Title]**
+   - **How Code0 helped**: *(Your notes)*
+   - **What I independently verified**: *(Your notes)*
+   - **Final outcome**: *(Your notes)*
+
+3. **Activity 3 — [Title]**
+   - **How Code0 helped**: *(Your notes)*
+   - **What I independently verified**: *(Your notes)*
+   - **Final outcome**: *(Your notes)*
+
